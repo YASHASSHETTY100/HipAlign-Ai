@@ -1,0 +1,114 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  TECHNICIAN
+  RADIOLOGIST
+  ADMIN
+}
+
+enum Severity {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+model User {
+  id         String     @id @default(uuid())
+  email      String     @unique
+  password   String
+  role       Role       @default(TECHNICIAN)
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  deletedAt  DateTime?
+  images     XrayImage[]
+  auditLogs  AuditLog[]
+
+  @@index([role])
+  @@index([deletedAt])
+}
+
+model Patient {
+  id         String      @id @default(uuid())
+  patientId  String      @unique
+  fullName   String
+  dateOfBirth DateTime?
+  sex        String?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  deletedAt  DateTime?
+  images     XrayImage[]
+
+  @@index([fullName])
+  @@index([deletedAt])
+}
+
+model XrayImage {
+  id            String     @id @default(uuid())
+  originalName  String
+  mimeType      String
+  sizeBytes     Int
+  storagePath   String?
+  uploadedById  String
+  patientId     String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  deletedAt     DateTime?
+
+  uploadedBy    User       @relation(fields: [uploadedById], references: [id])
+  patient       Patient?   @relation(fields: [patientId], references: [id])
+  aiResult      AIResult?
+
+  @@index([uploadedById])
+  @@index([patientId])
+  @@index([createdAt])
+  @@index([deletedAt])
+}
+
+model AIResult {
+  id                  String    @id @default(uuid())
+  xrayImageId         String    @unique
+  symmetryScore       Float
+  symmetryPass        Boolean
+  coccyxDistanceCm    Float
+  coccyxPass          Boolean
+  lesserTrochanterMm  Float
+  trochanterPass      Boolean
+  overallPass         Boolean
+  confidence          Float
+  landmarksJson       Json
+  measurementLinesJson Json
+  highlightRegionsJson Json
+  annotationJson      Json
+  processingMs        Int
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  deletedAt           DateTime?
+
+  xrayImage           XrayImage @relation(fields: [xrayImageId], references: [id])
+
+  @@index([overallPass])
+  @@index([createdAt])
+  @@index([deletedAt])
+}
+
+model AuditLog {
+  id         String    @id @default(uuid())
+  userId      String?
+  action     String
+  resource   String
+  metadata   Json?
+  createdAt  DateTime  @default(now())
+
+  user       User?     @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+}
